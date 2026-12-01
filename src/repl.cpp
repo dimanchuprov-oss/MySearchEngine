@@ -44,6 +44,13 @@ REPL::REPL(DocumentStore& documentStore, std::istream& input, std::ostream& outp
 
 void REPL::run() {
     output_ << "MySearchEngine. Enter 'help' for commands.\n";
+    try {
+        setDirectory(std::filesystem::current_path() / "data");
+    } catch (const std::exception& exception) {
+        output_ << "Automatic indexing failed: " << exception.what()
+                << ". Use 'setdir <path>' to choose a directory.\n";
+    }
+
     std::string line;
     while (output_ << "> " && std::getline(input_, line)) {
         const auto command = trim(line);
@@ -78,18 +85,9 @@ void REPL::processCommand(const std::string& command) {
     }
     if (command.compare(0, 7, "setdir ") == 0 || command == "setdir") {
         try {
-            const auto path = std::filesystem::path(parsePathArgument(command.substr(6)));
-            std::error_code error;
-            if (!std::filesystem::is_directory(path, error)) {
-                if (error) {
-                    throw std::filesystem::filesystem_error("Cannot inspect directory", path, error);
-                }
-                throw std::invalid_argument("Path is not a directory: " + path.string());
-            }
-            directory_ = std::filesystem::canonical(path);
-            output_ << "Directory set to: " << directory_.string() << '\n';
+            setDirectory(parsePathArgument(command.substr(6)));
         } catch (const std::exception& exception) {
-            output_ << "Cannot set directory: " << exception.what() << '\n';
+            output_ << "Cannot set and index directory: " << exception.what() << '\n';
         }
         return;
     }
@@ -114,9 +112,25 @@ void REPL::processCommand(const std::string& command) {
     }
 }
 
+void REPL::setDirectory(const std::filesystem::path& path) {
+    std::error_code error;
+    if (!std::filesystem::is_directory(path, error)) {
+        if (error) {
+            throw std::filesystem::filesystem_error("Cannot inspect directory", path, error);
+        }
+        throw std::invalid_argument("Path is not a directory: " + path.string());
+    }
+
+    directory_ = std::filesystem::canonical(path);
+    const auto report = engine_.rescan(directory_);
+    output_ << "Directory set to: " << directory_.string() << '\n'
+            << "Index rebuilt: " << report.documentCount << " documents, "
+            << report.sentenceCount << " sentences, " << report.wordCount << " words.\n";
+}
+
 void REPL::printHelp() {
     output_ << "Commands:\n"
-            << "  setdir <path>   Set the directory to scan (quote paths containing spaces)\n"
+            << "  setdir <path>   Set and index a directory (quote paths containing spaces)\n"
             << "  rescan          Rebuild the document store from all .txt files\n"
             << "  help            Show this help\n"
             << "  :q, exit        Quit\n"

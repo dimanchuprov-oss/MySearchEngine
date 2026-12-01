@@ -17,6 +17,7 @@ public:
 private:
     void processCommand(const std::string& command);
     void printHelp();
+    void setDirectory(const std::filesystem::path& path);
 
     SearchEngine engine_;
     std::istream& input_;

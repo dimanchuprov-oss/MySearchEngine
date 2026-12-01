@@ -43,6 +43,22 @@ private:
     std::filesystem::path path_;
 };
 
+class CurrentPathGuard {
+public:
+    explicit CurrentPathGuard(const std::filesystem::path& path)
+        : previous_(std::filesystem::current_path()) {
+        std::filesystem::current_path(path);
+    }
+
+    ~CurrentPathGuard() {
+        std::error_code error;
+        std::filesystem::current_path(previous_, error);
+    }
+
+private:
+    std::filesystem::path previous_;
+};
+
 void writeFile(const std::filesystem::path& path, const std::string& contents) {
     std::filesystem::create_directories(path.parent_path());
     std::ofstream output(path, std::ios::binary);
@@ -137,20 +153,26 @@ void testDocumentStoreRescan() {
 
 void testReplCommands() {
     TemporaryDirectory temporaryDirectory;
-    writeFile(temporaryDirectory.path() / "note.txt", "Тестовый документ.");
+    const auto defaultData = temporaryDirectory.path() / "data";
+    const auto customDirectory = temporaryDirectory.path() / "custom docs";
+    writeFile(defaultData / "startup.txt", "Автоматическая индексация.");
+    writeFile(customDirectory / "note.txt", "Тестовый документ.");
 
-    std::istringstream input("setdir \"" + temporaryDirectory.path().string() +
-                             "\"\nrescan\nhelp\nтестовый\nexit\n");
+    CurrentPathGuard currentPath(temporaryDirectory.path());
+    std::istringstream input("setdir \"" + customDirectory.string() +
+                             "\"\nhelp\nтестовый\nexit\n");
     std::ostringstream output;
     mysearchengine::DocumentStore store;
     mysearchengine::REPL repl(store, input, output);
     repl.run();
 
     const auto text = output.str();
+    require(text.find("startup.txt") == std::string::npos,
+            "Startup indexing should not print search results");
+    require(text.find("Index rebuilt: 1 documents") != std::string::npos,
+            "REPL did not automatically index the default data directory");
     require(text.find("Directory set to:") != std::string::npos,
             "REPL did not accept setdir");
-    require(text.find("1 documents") != std::string::npos,
-            "REPL did not report the rescan");
     require(text.find("Search indexed documents") != std::string::npos,
             "REPL help does not identify the search command");
     require(text.find("note.txt") != std::string::npos &&
