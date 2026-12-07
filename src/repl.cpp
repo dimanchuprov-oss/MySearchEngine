@@ -1,7 +1,5 @@
 #include "repl.hpp"
 
-#include <iomanip>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -27,11 +25,11 @@ std::string parsePathArgument(const std::string& argument) {
         return value;
     }
 
-    std::istringstream parser(value);
-    std::string path;
-    parser >> std::quoted(path);
-    parser >> std::ws;
-    if (!parser || !parser.eof() || path.empty()) {
+    if (value.size() < 2 || value.back() != '"') {
+        throw std::invalid_argument("Invalid quoted path. Usage: setdir \"<path>\"");
+    }
+    const auto path = value.substr(1, value.size() - 2);
+    if (path.empty() || path.find('"') != std::string::npos) {
         throw std::invalid_argument("Invalid quoted path. Usage: setdir \"<path>\"");
     }
     return path;

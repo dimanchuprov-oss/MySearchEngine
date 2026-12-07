@@ -39,14 +39,47 @@ setdir "/path/to/text-files"
 
 ## 3. Сборка и запуск
 
+### Локальная сборка (CMake)
+
+Требования: CMake $\ge 3.16$ и компилятор с поддержкой C++17 (GCC, Clang или MSVC).
+
 ```bash
-cmake -S . -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+```
+
+Запуск приложения:
+
+```bash
+# Linux / macOS
 ./build/MySearchEngine
+
+# Windows (MSVC)
+.\build\Release\MySearchEngine.exe
 ```
 
 При запуске автоматически индексируется `data` относительно текущей рабочей директории. `setdir <path>` выбирает и сразу индексирует другой каталог. Для обновления данных после изменений используйте `rescan`. Также доступны поисковые запросы, `help`, `:q` и `exit`.
+
+### Сборка и запуск в Docker
+
+Сборка образа (включает компиляцию и прогон тестов):
+
+```bash
+docker build -t mysearchengine .
+```
+
+Интерактивный запуск со встроенным каталогом `data`:
+
+```bash
+docker run -it --rm mysearchengine
+```
+
+Запуск с монтированием собственной папки с `.txt` файлами:
+
+```bash
+docker run -it --rm -v /path/to/your/docs:/app/data mysearchengine
+```
 
 ---
 
